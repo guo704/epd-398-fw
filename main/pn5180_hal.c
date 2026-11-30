@@ -234,6 +234,36 @@ static void pico_probe_pin(int pin, const char *name) {
     printf("[DIAG] %-5s GPIO%-2d  up=%d dn=%d  %s\n", name, pin, up, dn, verdict);
 }
 
+
+/* ===== PICO diag: 恢复引脚配置 ===== */
+static void pico_restore_pins(void) {
+    gpio_config_t ic = { .pin_bit_mask = (1ULL << PIN_PN5180_BUSY),
+                         .mode = GPIO_MODE_INPUT, .pull_down_en = GPIO_PULLDOWN_ENABLE };
+    gpio_config(&ic);
+    gpio_config_t oc = { .pin_bit_mask = (1ULL << PIN_PN5180_NSS) | (1ULL << PIN_PN5180_RST),
+                         .mode = GPIO_MODE_OUTPUT, .pull_up_en = GPIO_PULLUP_ENABLE };
+    gpio_config(&oc);
+    gpio_set_level(PIN_PN5180_NSS, 1);
+    gpio_set_level(PIN_PN5180_RST, 1);
+}
+
+/* ===== PICO diag: 供外部周期性调用 ===== */
+void pn5180_diag_report(void) {
+    pico_probe_pin(PIN_PN5180_BUSY, "BUSY");
+    pico_probe_pin(PIN_PN5180_RST,  "RST");
+    pico_probe_pin(PIN_PN5180_NSS,  "CS");
+    pico_restore_pins();
+
+    uint8_t ver[2] = {0, 0};
+    bool ok = pn5180_read_eeprom(0x10, ver, 2);
+    uint32_t st = 0;
+    bool ok2 = pn5180_read_register(REG_SYSTEM_STATUS, &st);
+    printf("[DIAG-T] eeprom_ok=%d ver=%u.%u sysstat_ok=%d val=0x%08X BUSY=%d\n",
+           (int)ok, ver[1], ver[0], (int)ok2, (unsigned)st,
+           gpio_get_level(PIN_PN5180_BUSY));
+    fflush(stdout);
+}
+
 bool pn5180_hal_init(void) {
     gpio_config_t out_conf = {
         .pin_bit_mask = (1ULL << PIN_PN5180_NSS) | (1ULL << PIN_PN5180_RST),
