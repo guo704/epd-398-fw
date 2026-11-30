@@ -98,6 +98,17 @@ static void handle_serial_ram_upload(void) {
     fflush(stdout);
 }
 
+
+/* ===== PICO diag task: 每 3 秒打印一次 PN5180 状态 ===== */
+static void pico_diag_task(void *arg) {
+    (void)arg;
+    vTaskDelay(pdMS_TO_TICKS(2000));
+    while (1) {
+        pn5180_diag_report();
+        vTaskDelay(pdMS_TO_TICKS(3000));
+    }
+}
+
 void app_main(void) {
     vTaskDelay(pdMS_TO_TICKS(300));
 
@@ -116,14 +127,16 @@ void app_main(void) {
 
     // 2. 初始化 PN5180 射频硬件并默认关闭天线场 (杜绝开机误刷与发热)
     if (!pn5180_hal_init()) {
-        ESP_LOGE(TAG, "PN5180 Hardware Initialization Failed!");
-        while (1) vTaskDelay(pdMS_TO_TICKS(1000));
+        ESP_LOGE(TAG, "PN5180 Hardware Initialization Failed! (continuing so WiFi/diag still work)");
     }
     pn5180_rf_field_off();
     ESP_LOGI(TAG, "PN5180 HAL initialized, RF field is OFF.");
 
     // 3. 启动独立 Wi-Fi SoftAP 与嵌入式 Web 工作台
     wifi_portal_start();
+
+    // PICO: 周期性诊断任务
+    xTaskCreate(pico_diag_task, "pico_diag", 3072, NULL, 3, NULL);
 
     printf("\n==========================================================\n");
     printf("  [READY] 设备已就绪！您可以通过以下方式使用：\n");
