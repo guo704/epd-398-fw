@@ -103,6 +103,9 @@ static void handle_serial_ram_upload(void) {
 static void pico_diag_task(void *arg) {
     (void)arg;
     vTaskDelay(pdMS_TO_TICKS(2000));
+    pn5180_diag_report();
+    pn5180_bitbang_test();   /* 只跑一次：会把 SPI 引脚切成 GPIO */
+    vTaskDelay(pdMS_TO_TICKS(2000));
     while (1) {
         pn5180_diag_report();
         vTaskDelay(pdMS_TO_TICKS(3000));
