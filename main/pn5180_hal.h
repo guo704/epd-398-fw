@@ -58,6 +58,7 @@ extern "C" {
 // Core HAL API
 bool pn5180_hal_init(void);
 void pn5180_diag_report(void);
+void pn5180_bitbang_test(void);
 bool pn5180_command(const uint8_t *tx, uint8_t tx_len, uint8_t *rx, uint8_t rx_len);
 bool pn5180_read_register(uint8_t reg, uint32_t *val);
 bool pn5180_write_register(uint8_t reg, uint32_t val);
