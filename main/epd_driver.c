@@ -92,7 +92,7 @@ bool epd_transfer_packets(const epd_packet_t *packets, int count) {
         bool pkt_success = false;
         uint32_t d3_timeout = pkt->last_in_block ? 3500 : 2000;
 
-        for (int retry = 0; retry < 5; retry++) {
+        for (int retry = 0; retry < 12; retry++) {
             int len = isodep_transceive(pkt->inf, pkt->len, resp, sizeof(resp), d3_timeout);
             uint16_t sw = (len >= 2) ? (((uint16_t)resp[len - 2] << 8) | resp[len - 1]) : 0;
             if (len >= 2 && sw == 0x9000) {
@@ -102,7 +102,7 @@ bool epd_transfer_packets(const epd_packet_t *packets, int count) {
             uint16_t agc = pn5180_get_agc();
             printf("\n  [WARN][EPD Driver] Packet [%d/%d] retry %d: len=%d, SW=%04X (AGC=%d)\n",
                    i + 1, count, retry + 1, len, sw, agc);
-            vTaskDelay(pdMS_TO_TICKS(100)); // 纯正弦波回血储能延时
+            vTaskDelay(pdMS_TO_TICKS(200)); // 纯正弦波回血储能延时 (BOOST v4)
         }
 
         if (!pkt_success) {
@@ -120,6 +120,13 @@ bool epd_transfer_packets(const epd_packet_t *packets, int count) {
             vTaskDelay(pdMS_TO_TICKS(EPD_D3_BLOCK_GAP_MS));
         } else {
             vTaskDelay(pdMS_TO_TICKS(EPD_D3_SUBPACKET_GAP_MS));
+        }
+
+        if (((i + 1) % EPD_D3_CARRIER_REST_EVERY) == 0 && (i + 1) < count) {
+            printf("\n  [REST] carrier recharge at %d/%d (%d ms)...\n",
+                   i + 1, count, EPD_D3_CARRIER_REST_MS);
+            fflush(stdout);
+            vTaskDelay(pdMS_TO_TICKS(EPD_D3_CARRIER_REST_MS));
         }
     }
 
