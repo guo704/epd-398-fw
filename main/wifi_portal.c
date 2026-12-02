@@ -288,16 +288,16 @@ static void nfc_refresh_worker_task(void *pvParameters)
     }
 
     // Stage 4.5: Saturate MLCC Energy Reservoir
-    printf("\n[Stage 4.5] 点阵传输完成，纯载波为 MLCC 升压电容充能 (2000ms)...\n");
-    snprintf(s_status_msg, sizeof(s_status_msg), "数据传输完成，为高压升压泵蓄能 (2000ms)...");
+    printf("\n[Stage 4.5] 点阵传输完成，纯载波为 MLCC 升压电容充能 (4000ms)...\n");
+    snprintf(s_status_msg, sizeof(s_status_msg), "数据传输完成，为高压升压泵蓄能 (4000ms)...");
     s_progress_percent = 82;
-    vTaskDelay(pdMS_TO_TICKS(2000));
+    vTaskDelay(pdMS_TO_TICKS(4000));
 
     // Stage 5: Trigger Refresh (D4)
-    printf("\n[Stage 5/6] 触发高压电泳软启动指令 (D4: 2000ms)...\n");
-    snprintf(s_status_msg, sizeof(s_status_msg), "正在触发高压电泳刷新 (D4 软启动)...");
+    printf("\n[Stage 5/6] 触发高压电泳刷新 (D4: 12700ms 上电延时 / 官方校验模式)...\n");
+    snprintf(s_status_msg, sizeof(s_status_msg), "正在触发高压电泳刷新 (D4 12700ms 官方模式)...");
     s_progress_percent = 85;
-    if (!epd_trigger_refresh(2000, false)) {
+    if (!epd_trigger_refresh(12700, true)) {
         printf("[ERROR] 触发刷新指令响应失败！\n");
         snprintf(s_status_msg, sizeof(s_status_msg), "触发刷新指令响应失败！");
         s_refresh_error = true;
