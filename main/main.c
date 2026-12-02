@@ -102,13 +102,18 @@ static void handle_serial_ram_upload(void) {
 /* ===== PICO diag task: 每 3 秒打印一次 PN5180 状态 ===== */
 static void pico_diag_task(void *arg) {
     (void)arg;
-    vTaskDelay(pdMS_TO_TICKS(2000));
-    pn5180_diag_report();
-    pn5180_bitbang_test();   /* 只跑一次：会把 SPI 引脚切成 GPIO */
-    vTaskDelay(pdMS_TO_TICKS(2000));
+    /* PICO: 等 USB 枚举完成（约 3 秒）后再开口，否则日志被吃掉 */
+    vTaskDelay(pdMS_TO_TICKS(15000));
     while (1) {
+        /* 软件 bit-bang 活体检测：MOSI/MISO/SCK/CS 是否真的到芯片 */
+        pn5180_bitbang_test();
+        vTaskDelay(pdMS_TO_TICKS(400));
+        pn5180_bitbang_test();
+        vTaskDelay(pdMS_TO_TICKS(400));
+        /* 抢回 SPI 引脚并重读 */
+        pn5180_hal_init();
         pn5180_diag_report();
-        vTaskDelay(pdMS_TO_TICKS(3000));
+        vTaskDelay(pdMS_TO_TICKS(1200));
     }
 }
 
