@@ -247,7 +247,7 @@ static void nfc_refresh_worker_task(void *pvParameters)
         uint32_t timeout = is_last_in_block ? 3500 : 2000;
         uint8_t resp[32];
 
-        for (int retry = 0; retry < 8; retry++) {
+        for (int retry = 0; retry < 12; retry++) {
             int len = isodep_transceive(pkt_ptr, pkt_len, resp, sizeof(resp), timeout);
             uint16_t sw = (len >= 2) ? (((uint16_t)resp[len - 2] << 8) | resp[len - 1]) : 0;
             if (len >= 2 && sw == 0x9000) {
@@ -257,7 +257,7 @@ static void nfc_refresh_worker_task(void *pvParameters)
             uint16_t agc = pn5180_get_agc();
             printf("\n  [WARN][EPD RAM] Packet [%d/%d] retry %d: len=%d, SW=%04X (AGC=%d)\n",
                    i + 1, s_packet_count, retry + 1, len, sw, agc);
-            vTaskDelay(pdMS_TO_TICKS(120)); // 纯载波回血储能延时
+            vTaskDelay(pdMS_TO_TICKS(200)); // 纯载波回血储能延时 (BOOST v4)
         }
 
         if (!pkt_success) {
@@ -284,6 +284,14 @@ static void nfc_refresh_worker_task(void *pvParameters)
             vTaskDelay(pdMS_TO_TICKS(EPD_D3_BLOCK_GAP_MS));
         } else {
             vTaskDelay(pdMS_TO_TICKS(EPD_D3_SUBPACKET_GAP_MS));
+        }
+
+        // BOOST v4: periodic carrier-only rest so the 5V rail / MLCC can recover
+        if (((i + 1) % EPD_D3_CARRIER_REST_EVERY) == 0 && (i + 1) < s_packet_count) {
+            printf("\n  [REST] carrier recharge at %d/%d (%d ms)...\n",
+                   i + 1, s_packet_count, EPD_D3_CARRIER_REST_MS);
+            fflush(stdout);
+            vTaskDelay(pdMS_TO_TICKS(EPD_D3_CARRIER_REST_MS));
         }
     }
 
