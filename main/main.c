@@ -103,7 +103,7 @@ void app_main(void) {
 
     printf("\n==========================================================\n");
     printf("  3.98\" Passive NFC EPD Studio (Pure RAM Direct Mode)    \n");
-    printf("  [%s]\n", "BOOST-v3 escort30 d4ff80_fast pwr5000 charge4000");
+    printf("  [%s]\n", "BOOST-v4 slow gap30/120 rest60x900 retry12");
     printf("  Direct Client-Side Dither & Compression (Zero Flash Wear)\n");
     printf("==========================================================\n\n");
 
