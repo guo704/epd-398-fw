@@ -294,10 +294,10 @@ static void nfc_refresh_worker_task(void *pvParameters)
     vTaskDelay(pdMS_TO_TICKS(4000));
 
     // Stage 5: Trigger Refresh (D4)
-    printf("\n[Stage 5/6] 触发高压电泳刷新 (D4: 12700ms 上电延时 / 官方校验模式)...\n");
-    snprintf(s_status_msg, sizeof(s_status_msg), "正在触发高压电泳刷新 (D4 12700ms 官方模式)...");
+    printf("\n[Stage 5/6] 触发高压电泳刷新 (D4: 5000ms 上电延时 / Fast 模式)...\n");
+    snprintf(s_status_msg, sizeof(s_status_msg), "正在触发高压电泳刷新 (D4 5000ms Fast)...");
     s_progress_percent = 85;
-    if (!epd_trigger_refresh(12700, true)) {
+    if (!epd_trigger_refresh(5000, false)) {
         printf("[ERROR] 触发刷新指令响应失败！\n");
         snprintf(s_status_msg, sizeof(s_status_msg), "触发刷新指令响应失败！");
         s_refresh_error = true;
