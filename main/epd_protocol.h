@@ -15,8 +15,10 @@ extern "C" {
 #define EPD_D3_BLOCK_GAP_MS     20
 
 // D4 escort: pure-carrier hold after the refresh command.
-#define EPD_ESCORT_HOLD_SECONDS          22
-#define EPD_ESCORT_PURE_CARRIER_SECONDS  35
+// BOOST v2: 22s -> 40s of unmodulated carrier so the panel keeps
+// full power through the final full-screen flash.
+#define EPD_ESCORT_HOLD_SECONDS          40
+#define EPD_ESCORT_PURE_CARRIER_SECONDS  40
 
 typedef struct {
     uint8_t block;
