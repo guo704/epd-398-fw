@@ -98,30 +98,12 @@ static void handle_serial_ram_upload(void) {
     fflush(stdout);
 }
 
-
-/* ===== PICO diag task: 每 3 秒打印一次 PN5180 状态 ===== */
-static void pico_diag_task(void *arg) {
-    (void)arg;
-    /* PICO: 等 USB 枚举完成（约 3 秒）后再开口，否则日志被吃掉 */
-    vTaskDelay(pdMS_TO_TICKS(15000));
-    while (1) {
-        /* 软件 bit-bang 活体检测：MOSI/MISO/SCK/CS 是否真的到芯片 */
-        pn5180_bitbang_test();
-        vTaskDelay(pdMS_TO_TICKS(400));
-        pn5180_bitbang_test();
-        vTaskDelay(pdMS_TO_TICKS(400));
-        /* 抢回 SPI 引脚并重读 */
-        pn5180_hal_init();
-        pn5180_diag_report();
-        vTaskDelay(pdMS_TO_TICKS(1200));
-    }
-}
-
 void app_main(void) {
     vTaskDelay(pdMS_TO_TICKS(300));
 
     printf("\n==========================================================\n");
     printf("  3.98\" Passive NFC EPD Studio (Pure RAM Direct Mode)    \n");
+    printf("  [%s]\n", "BOOST-v2 escort40 d4ff00 charge4000");
     printf("  Direct Client-Side Dither & Compression (Zero Flash Wear)\n");
     printf("==========================================================\n\n");
 
@@ -135,16 +117,14 @@ void app_main(void) {
 
     // 2. 初始化 PN5180 射频硬件并默认关闭天线场 (杜绝开机误刷与发热)
     if (!pn5180_hal_init()) {
-        ESP_LOGE(TAG, "PN5180 Hardware Initialization Failed! (continuing so WiFi/diag still work)");
+        ESP_LOGE(TAG, "PN5180 Hardware Initialization Failed!");
+        while (1) vTaskDelay(pdMS_TO_TICKS(1000));
     }
     pn5180_rf_field_off();
     ESP_LOGI(TAG, "PN5180 HAL initialized, RF field is OFF.");
 
     // 3. 启动独立 Wi-Fi SoftAP 与嵌入式 Web 工作台
     wifi_portal_start();
-
-    // PICO: 周期性诊断任务
-    xTaskCreate(pico_diag_task, "pico_diag", 3072, NULL, 3, NULL);
 
     printf("\n==========================================================\n");
     printf("  [READY] 设备已就绪！您可以通过以下方式使用：\n");
