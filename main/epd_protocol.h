@@ -11,8 +11,14 @@ extern "C" {
 
 // D3 pacing: qpoll-lite sends packets back-to-back, gated by the panel's ISO-DEP
 // response. Keep a small carrier-recharge gap for PN5180 field-powered panels.
-#define EPD_D3_SUBPACKET_GAP_MS 8
-#define EPD_D3_BLOCK_GAP_MS     20
+#define EPD_D3_SUBPACKET_GAP_MS 30
+#define EPD_D3_BLOCK_GAP_MS     120
+
+// BOOST v4 slow mode: the PN5180 5V rail sags over a long D3 burst, which
+// browns out the field-powered panel (len=-1, AGC creeping down 180->173).
+// Widen every gap and insert periodic carrier-only rests to let the rail recover.
+#define EPD_D3_CARRIER_REST_EVERY 60
+#define EPD_D3_CARRIER_REST_MS    900
 
 // D4 escort: pure-carrier hold after the refresh command.
 // BOOST v2: 22s -> 40s of unmodulated carrier so the panel keeps
