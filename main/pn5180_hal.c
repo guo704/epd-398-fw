@@ -263,6 +263,20 @@ void pn5180_bitbang_test(void) {
     gpio_config_t ic = { .pin_bit_mask = (1ULL << PIN_PN5180_MISO),
                          .mode = GPIO_MODE_INPUT, .pull_up_en = GPIO_PULLUP_ENABLE };
     gpio_config(&ic);
+    esp_rom_delay_us(500);
+    int miso_up = gpio_get_level(PIN_PN5180_MISO);
+    gpio_config_t ic2 = { .pin_bit_mask = (1ULL << PIN_PN5180_MISO),
+                          .mode = GPIO_MODE_INPUT, .pull_down_en = GPIO_PULLDOWN_ENABLE };
+    gpio_config(&ic2);
+    esp_rom_delay_us(500);
+    int miso_dn = gpio_get_level(PIN_PN5180_MISO);
+    gpio_config(&ic);
+    printf("[DIAG-BB0] v2  MISO(GPIO%d) up=%d dn=%d  %s\n", PIN_PN5180_MISO, miso_up, miso_dn,
+           (miso_up == 0 && miso_dn == 0) ? "STUCK LOW (shorted to GND)"
+           : (miso_up == 1 && miso_dn == 0) ? "FLOATING (not connected)"
+           : (miso_up == 1 && miso_dn == 1) ? "DRIVEN HIGH"
+           : "?");
+    fflush(stdout);
     gpio_set_level(PIN_PN5180_SCK, 0);
     gpio_set_level(PIN_PN5180_NSS, 1);
     esp_rom_delay_us(200);
@@ -329,6 +343,13 @@ void pn5180_diag_report(void) {
 }
 
 bool pn5180_hal_init(void) {
+    /* PICO: 允许重复调用（bit-bang 用完要抢回 SPI 引脚，先释放旧总线） */
+    if (s_spi_dev) {
+        spi_bus_remove_device(s_spi_dev);
+        s_spi_dev = NULL;
+        spi_bus_free(SPI2_HOST);
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
     gpio_config_t out_conf = {
         .pin_bit_mask = (1ULL << PIN_PN5180_NSS) | (1ULL << PIN_PN5180_RST),
         .mode = GPIO_MODE_OUTPUT,
