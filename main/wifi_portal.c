@@ -38,6 +38,22 @@ static char s_status_msg[128] = "等待图片上传";
 
 // Pure RAM packet stream buffer (112 KB static DRAM buffer, zero Flash erase/wear)
 #define EPD_RAM_MAX_LEN     (112 * 1024)
+
+// ---- runtime pre-refresh APDU hook (test harness) ----
+static uint8_t s_pre_apdu[64];
+static int     s_pre_apdu_len = 0;
+
+void wifi_portal_set_pre_apdu(const uint8_t *data, int len) {
+    if (len < 0) len = 0;
+    if (len > (int)sizeof(s_pre_apdu)) len = (int)sizeof(s_pre_apdu);
+    if (len > 0) memcpy(s_pre_apdu, data, len);
+    s_pre_apdu_len = len;
+    printf("[PRE-APDU] set %d bytes:", s_pre_apdu_len);
+    for (int i = 0; i < s_pre_apdu_len; i++) printf(" %02X", s_pre_apdu[i]);
+    printf("\n");
+    fflush(stdout);
+}
+
 static uint8_t s_epd_ram_buf[EPD_RAM_MAX_LEN];
 static int s_packet_count = 0;
 static int s_total_wire_bytes = 0;
@@ -209,6 +225,20 @@ static void nfc_refresh_worker_task(void *pvParameters)
         pn5180_rf_field_off();
         vTaskDelete(NULL);
         return;
+    }
+
+    // ---- optional pre-refresh config APDU (e.g. F0 DA scan direction) ----
+    if (s_pre_apdu_len > 0) {
+        uint8_t pr[32];
+        memset(pr, 0, sizeof(pr));
+        vTaskDelay(pdMS_TO_TICKS(60));
+        int pl = isodep_transceive(s_pre_apdu, (uint16_t)s_pre_apdu_len,
+                                   pr, sizeof(pr), 3000);
+        printf("[PRE-APDU] resp len=%d:", pl);
+        for (int i = 0; i < pl && i < 16; i++) printf(" %02X", pr[i]);
+        printf("\n");
+        fflush(stdout);
+        vTaskDelay(pdMS_TO_TICKS(60));
     }
 
     // Stage 4: Transmitting Packets directly from RAM buffer
