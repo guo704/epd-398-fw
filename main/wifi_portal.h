@@ -20,6 +20,8 @@ bool wifi_portal_is_busy(void);
 uint8_t *wifi_portal_get_ram_buf(void);
 bool wifi_portal_start_ram_refresh(int total_len);
 bool wifi_portal_trigger_ram_refresh(void);
+// Runtime pre-refresh APDU (sent right after PIN auth, before D3 transfer)
+void wifi_portal_set_pre_apdu(const uint8_t *data, int len);
 
 #ifdef __cplusplus
 }
