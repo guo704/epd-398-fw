@@ -98,6 +98,74 @@ static void handle_serial_ram_upload(void) {
     fflush(stdout);
 }
 
+
+static void handle_apdu_probe(void) {
+    printf("PROBE_START\n"); fflush(stdout);
+
+    pn5180_rf_field_on();
+    vTaskDelay(pdMS_TO_TICKS(150));
+
+    uint8_t uid[4] = {0};
+    uint8_t sak = 0;
+    bool ok = false;
+    for (int i = 0; i < 40; i++) {
+        if (iso14443a_poll_and_activate(uid, &sak)) { ok = true; break; }
+        vTaskDelay(pdMS_TO_TICKS(300));
+    }
+    if (!ok) { printf("PROBE_NOCARD\n"); fflush(stdout); pn5180_rf_field_off(); return; }
+    printf("PROBE_UID %02X%02X%02X%02X SAK=%02X\n", uid[0], uid[1], uid[2], uid[3], sak);
+    fflush(stdout);
+
+    vTaskDelay(pdMS_TO_TICKS(2000));
+
+    uint8_t ats[32];
+    int ats_len = 0;
+    if (!isodep_rats(ats, &ats_len)) {
+        printf("PROBE_NORATS\n"); fflush(stdout); pn5180_rf_field_off(); return;
+    }
+    printf("PROBE_ATS");
+    for (int i = 0; i < ats_len; i++) printf(" %02X", ats[i]);
+    printf("\n"); fflush(stdout);
+
+    epd_panel_info_t info;
+    epd_read_identity(&info);
+    epd_authenticate();
+
+    for (;;) {
+        printf("PROBE_CMD\n"); fflush(stdout);
+        char line[600];
+        int li = 0;
+        int64_t t0 = esp_timer_get_time();
+        for (;;) {
+            if ((esp_timer_get_time() - t0) > 60000000LL) { li = 0; break; }
+            int ch = fgetc(stdin);
+            if (ch == '\n' || ch == '\r') { if (li > 0) break; }
+            else if (ch >= 0) { if (li < 590) line[li++] = (char)ch; }
+            vTaskDelay(pdMS_TO_TICKS(5));
+        }
+        if (li == 0) break;
+
+        uint8_t cmd[300];
+        int cl = 0;
+        for (int i = 0; i + 1 < li && cl < 300; i += 2) {
+            int h = hex_nibble(line[i]);
+            int l = hex_nibble(line[i + 1]);
+            if (h < 0 || l < 0) break;
+            cmd[cl++] = (uint8_t)((h << 4) | l);
+        }
+        if (cl == 0) continue;
+
+        uint8_t resp[300];
+        int rl = isodep_transceive(cmd, cl, resp, sizeof(resp), 3000);
+        printf("PROBE_RESP len=%d", rl);
+        for (int i = 0; i < rl && i < 300; i++) printf(" %02X", resp[i]);
+        printf("\n"); fflush(stdout);
+    }
+
+    pn5180_rf_field_off();
+    printf("PROBE_END\n"); fflush(stdout);
+}
+
 void app_main(void) {
     vTaskDelay(pdMS_TO_TICKS(300));
 
@@ -143,6 +211,8 @@ void app_main(void) {
             }
         } else if (c == 'u' || c == 'U') {
             handle_serial_ram_upload();
+        } else if (c == 'p' || c == 'P') {
+            handle_apdu_probe();
         }
         vTaskDelay(pdMS_TO_TICKS(50));
     }
