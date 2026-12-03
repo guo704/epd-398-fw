@@ -99,6 +99,29 @@ static void handle_serial_ram_upload(void) {
 }
 
 
+
+// ---- 'a' command: read one hex line and install it as pre-refresh APDU ----
+static void handle_set_preapdu(void) {
+    uint8_t buf[64];
+    int n = 0;
+    int hi = -1;
+    printf("PRE_APDU_HEX\n");
+    fflush(stdout);
+    int64_t t0 = esp_timer_get_time();
+    while ((esp_timer_get_time() - t0) < 8000000LL) {
+        int ch = fgetc(stdin);
+        if (ch < 0) { vTaskDelay(pdMS_TO_TICKS(2)); continue; }
+        if (ch == '\n' || ch == '\r') { if (n > 0) break; continue; }
+        int nib = hex_nibble(ch);
+        if (nib < 0) continue;
+        if (hi < 0) { hi = nib; }
+        else { if (n < (int)sizeof(buf)) buf[n++] = (uint8_t)((hi << 4) | nib); hi = -1; }
+    }
+    wifi_portal_set_pre_apdu(buf, n);
+    printf("PRE_APDU_OK len=%d\n", n);
+    fflush(stdout);
+}
+
 static void handle_apdu_probe(void) {
     printf("PROBE_START\n"); fflush(stdout);
 
@@ -200,6 +223,7 @@ void app_main(void) {
     printf("             手机/电脑访问: http://%s/\n", WIFI_PORTAL_IP);
     printf("  【串口指令】输入 'r' 重新刷入当前 RAM 内存中的缓存图像\n");
     printf("             输入 'u' 启动串口十六进制流直传加载 RAM\n");
+    printf("             输入 'a' 设置刷新前附加 APDU(hex)，'c' 清除  [PREAPDU-v1]\n");
     printf("==========================================================\n\n");
 
     // 4. 主任务监听串口指令 (非阻塞轮询)
@@ -213,6 +237,12 @@ void app_main(void) {
             handle_serial_ram_upload();
         } else if (c == 'p' || c == 'P') {
             handle_apdu_probe();
+        } else if (c == 'a' || c == 'A') {
+            handle_set_preapdu();
+        } else if (c == 'c' || c == 'C') {
+            wifi_portal_set_pre_apdu(NULL, 0);
+            printf("PRE_APDU_CLEARED\n");
+            fflush(stdout);
         }
         vTaskDelay(pdMS_TO_TICKS(50));
     }
